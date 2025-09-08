@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub链接与Raw链接互转</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        .input-group {
+            margin: 20px 0;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #555;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        .button-group {
+            margin: 15px 0;
+        }
+        button {
+            background-color: #007cba; /* 默认蓝色 */
+            color: white;
+            padding: 10px 18px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+            margin-top: 5px;
+            transition: background-color 0.3s ease, transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        /* 鼠标悬停时，按钮变为绿色高亮 */
+        button:hover {
+            background-color: #28a745;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        button.secondary {
+            background-color: #6c757d; /* 默认灰色 */
+        }
+        /* 灰色按钮悬停时也变为绿色高亮 */
+        button.secondary:hover {
+            background-color: #28a745;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 5px;
+            background-color: #f9f9f9;
+        }
+        .result p {
+            margin: 0;
+            word-break: break-all;
+        }
+        .success {
+            color: #28a745;
+            font-weight: bold;
+        }
+        .error {
+            color: #d73a49;
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>GitHub链接与Raw链接互转</h1>
+        <p>在 GitHub 文件页面链接 和 Raw 原始内容链接之间互相转换。</p>
+
+        <div class="input-group">
+            <label for="inputUrl">输入链接:</label>
+            <input type="text" id="inputUrl" placeholder="输入 github.com 或 raw.githubusercontent.com 的链接">
+        </div>
+
+        <div class="button-group">
+            <button id="btnToRaw" onclick="convertToRaw()">→ 转换为 Raw 链接</button>
+            <button id="btnToGithub" onclick="convertToGithub()" class="secondary">← 转换为 GitHub 链接</button>
+        </div>
+
+        <div id="result" class="result hidden">
+            <label id="resultLabel">转换结果:</label>
+            <p id="outputUrl"></p>
+            <button onclick="copyUrl()">复制链接</button>
+            <p id="message"></p>
+        </div>
+    </div>
+
+    <script>
+        // 页面加载时设置一个示例
+        window.onload = function() {
+            document.getElementById('inputUrl').value = "https://github.com/bimuyu717/tv/blob/main/%E9%99%95%E8%A5%BFPLTV%E7%A7%BB%E5%8A%A8CDN%E7%89%88.txt";
+        };
+
+        // 转换为 Raw 链接 (github.com -> raw.githubusercontent.com)
+        function convertToRaw() {
+            const inputUrl = document.getElementById('inputUrl').value.trim();
+            performConversion(inputUrl, 'toRaw');
+            // 视觉反馈：按钮变绿后恢复
+            flashButton('btnToRaw');
+        }
+
+        // 转换为 GitHub 链接 (raw.githubusercontent.com -> github.com)
+        function convertToGithub() {
+            const inputUrl = document.getElementById('inputUrl').value.trim();
+            performConversion(inputUrl, 'toGithub');
+            // 视觉反馈：按钮变绿后恢复
+            flashButton('btnToGithub');
+        }
+
+        // 执行实际的转换逻辑
+        function performConversion(url, direction) {
+            const resultDiv = document.getElementById('result');
+            const outputUrlElement = document.getElementById('outputUrl');
+            const messageElement = document.getElementById('message');
+            const resultLabel = document.getElementById('resultLabel');
+
+            // 隐藏结果和消息
+            resultDiv.classList.add('hidden');
+            messageElement.textContent = '';
+            messageElement.className = '';
+
+            if (!url) {
+                messageElement.textContent = '请输入一个链接。';
+                messageElement.className = 'error';
+                resultDiv.classList.remove('hidden');
+                return;
+            }
+
+            try {
+                let convertedUrl = '';
+
+                if (direction === 'toRaw') {
+                    // 正向转换: github.com -> raw.githubusercontent.com
+                    const githubRegex = /^https:\/\/github\.com\/([^\/]+)\/([^\/]+)\/blob\/([^\/]+)\/(.+)$/;
+                    const githubMatch = url.match(githubRegex);
+
+                    if (githubMatch) {
+                        const user = githubMatch[1];
+                        const repo = githubMatch[2];
+                        const branch = githubMatch[3];
+                        let path = githubMatch[4];
+
+                        // 解码路径中的百分号编码 (如 %E9%99%95 -> 陕)
+                        path = decodeURIComponent(path);
+                        
+                        convertedUrl = `https://raw.githubusercontent.com/${user}/${repo}/${branch}/${path}`;
+                        resultLabel.textContent = '转换后的 Raw 链接:';
+                    } else {
+                        throw new Error('不是有效的 GitHub 文件页面链接 (缺少 /blob/)');
+                    }
+                } 
+                else if (direction === 'toGithub') {
+                    // 反向转换: raw.githubusercontent.com -> github.com
+                    const rawRegex = /^https:\/\/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/([^\/]+)\/(.+)$/;
+                    const rawMatch = url.match(rawRegex);
+
+                    if (rawMatch) {
+                        const user = rawMatch[1];
+                        const repo = rawMatch[2];
+                        const branch = rawMatch[3];
+                        let path = rawMatch[4]; // 直接使用原始路径
+
+                        // 关键修改：解码路径，保留汉字
+                        path = decodeURIComponent(path); // 如果 Raw 链接中恰好有编码，也尝试解码
+                        // 构造 github.com 链接，文件名部分直接使用汉字，不再编码
+                        convertedUrl = `https://github.com/${user}/${repo}/blob/${branch}/${path}`;
+                        resultLabel.textContent = '转换后的 GitHub 链接:';
+                    } else {
+                        throw new Error('不是有效的 Raw 内容链接');
+                    }
+                }
+
+                // 显示结果
+                outputUrlElement.textContent = convertedUrl;
+                resultDiv.classList.remove('hidden');
+                messageElement.textContent = '转换成功！';
+                messageElement.className = 'success';
+
+            } catch (error) {
+                console.error('转换错误:', error.message);
+                messageElement.textContent = `转换失败: ${error.message}`;
+                messageElement.className = 'error';
+                resultDiv.classList.remove('hidden');
+            }
+        }
+
+        // 复制结果到剪贴板
+        function copyUrl() {
+            const outputText = document.getElementById('outputUrl').textContent;
+            navigator.clipboard.writeText(outputText).then(() => {
+                const messageElement = document.getElementById('message');
+                messageElement.textContent = '链接已复制到剪贴板！';
+                messageElement.className = 'success';
+            }).catch(err => {
+                console.error('复制失败:', err);
+                const messageElement = document.getElementById('message');
+                messageElement.textContent = '复制失败，请手动复制。';
+                messageElement.className = 'error';
+            });
+        }
+
+        // 按钮点击视觉反馈函数
+        function flashButton(buttonId) {
+            const button = document.getElementById(buttonId);
+            const originalBg = button.style.backgroundColor;
+            button.style.backgroundColor = '#28a745'; // 点击时变为绿色
+            
+            // 300ms 后恢复原背景色
+            setTimeout(() => {
+                button.style.backgroundColor = originalBg;
+            }, 300);
+        }
+    </script>
+</body>
+</html>
